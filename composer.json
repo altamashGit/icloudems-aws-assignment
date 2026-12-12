@@ -1,0 +1,17 @@
+{
+  "name": "icloudems/sample-erp",
+  "description": "Small Laravel-structure PHP sample for the iCloudEMS Docker and CI tasks",
+  "type": "project",
+  "require": {
+    "php": "^8.3"
+  },
+  "autoload": {
+    "files": [
+      "app/db.php"
+    ]
+  },
+  "config": {
+    "optimize-autoloader": true,
+    "sort-packages": true
+  }
+}

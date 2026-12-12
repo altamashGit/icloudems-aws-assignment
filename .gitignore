@@ -1,0 +1,10 @@
+.env
+vendor/
+node_modules/
+storage/logs/*.log
+bootstrap/cache/*.php
+.DS_Store
+
+.env
+*.pem
+*.key

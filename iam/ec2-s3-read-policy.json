@@ -1,0 +1,1 @@
+{"Statement":[{"Action":"s3:ListBucket","Effect":"Allow","Resource":"arn:aws:s3:::icloudems-uploads-sonu","Sid":"ListUploadsBucket"},{"Action":"s3:GetObject","Effect":"Allow","Resource":"arn:aws:s3:::icloudems-uploads-sonu/*","Sid":"ReadUploadsObjects"}],"Version":"2012-10-17"}

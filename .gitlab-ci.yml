@@ -1,0 +1,51 @@
+stages:
+  - lint
+  - build
+  - test
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+    - if: '$CI_COMMIT_BRANCH =~ /^feature\//'
+
+variables:
+  IMAGE_NAME: "icloudems-erp"
+  DOCKER_TLS_CERTDIR: "/certs"
+
+php-lint:
+  stage: lint
+  image: php:8.3-cli-alpine
+  script:
+    - "find app public -name '*.php' -print -exec php -l {} \\;"
+
+docker-build:
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  script:
+    - docker build -f docker/Dockerfile -t "$IMAGE_NAME:$CI_COMMIT_SHORT_SHA" .
+    - docker images "$IMAGE_NAME:$CI_COMMIT_SHORT_SHA"
+    - 'docker image inspect "$IMAGE_NAME:$CI_COMMIT_SHORT_SHA" --format "Image size bytes: {{.Size}}"'
+
+docker-test:
+  stage: test
+  image: docker:27
+  services:
+    - docker:27-dind
+  script:
+    - docker build -f docker/Dockerfile -t "$IMAGE_NAME:test" .
+    - docker run -d --name erp-test -e APP_ENV=ci -e DB_PASS=ci_dummy_not_a_real_secret "$IMAGE_NAME:test"
+    - |
+      for i in $(seq 1 20); do
+        if docker exec erp-test wget -qO- http://127.0.0.1:8080/health; then
+          exit 0
+        fi
+        sleep 2
+      done
+      docker logs erp-test
+      exit 1
+  after_script:
+    - docker rm -f erp-test || true

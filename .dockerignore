@@ -1,0 +1,12 @@
+.git
+.env
+vendor
+node_modules
+screenshots
+design
+iam
+ci
+docker/*
+!docker/nginx.conf
+*.md
+*.zip
