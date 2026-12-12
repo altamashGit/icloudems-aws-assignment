@@ -1,0 +1,40 @@
+name: iCloudEMS CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+
+      - name: Lint PHP files
+        run: find app public -name '*.php' -exec php -l {} \;
+
+      - name: Build Docker image
+        run: docker build -f docker/Dockerfile -t icloudems-erp:${{ github.sha }} .
+
+      - name: Run container
+        run: docker run -d --name erp-test -p 8080:8080 -e APP_ENV=ci -e DB_PASS=ci_dummy_not_a_real_secret icloudems-erp:${{ github.sha }}
+
+      - name: Test health endpoint
+        run: |
+          sleep 5
+          curl -f http://localhost:8080/health
+
+      - name: Show image size
+        run: docker images icloudems-erp:${{ github.sha }}
+
+      - name: Container logs on failure
+        if: failure()
+        run: docker logs erp-test
