@@ -1,4 +1,4 @@
-name: iCloudEMS CI
+name: iCloudEMS CI/CD
 
 on:
   push:
@@ -6,8 +6,16 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: icloudems-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  lint-build-test:
+  lint-build-test-deploy:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -25,16 +33,56 @@ jobs:
         run: docker build -f docker/Dockerfile -t icloudems-erp:${{ github.sha }} .
 
       - name: Run container
-        run: docker run -d --name erp-test -p 8080:8080 -e APP_ENV=ci -e DB_PASS=ci_dummy_not_a_real_secret icloudems-erp:${{ github.sha }}
+        env:
+          DB_PASS: ${{ secrets.DB_PASS }}
+        run: docker run -d --name erp-test -p 8080:8080 -e APP_ENV=ci -e DB_PASS="$DB_PASS" icloudems-erp:${{ github.sha }}
 
       - name: Test health endpoint
         run: |
-          sleep 5
-          curl -f http://localhost:8080/health
+          for i in $(seq 1 15); do
+            if curl -f http://localhost:8080/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs erp-test
+          exit 1
 
       - name: Show image size
         run: docker images icloudems-erp:${{ github.sha }}
 
+      - name: Configure AWS credentials with OIDC
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::079184685119:role/github-actions-icloudems
+          aws-region: ap-south-1
+
+      - name: Login to Amazon ECR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Push image to Amazon ECR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: icloudems-erp
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker tag icloudems-erp:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          docker tag icloudems-erp:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY:latest
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:latest
+
+      - name: Deploy with ASG instance refresh
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          aws autoscaling start-instance-refresh \
+            --region ap-south-1 \
+            --auto-scaling-group-name icloudems-asg \
+            --preferences '{"MinHealthyPercentage":50,"InstanceWarmup":300}'
+
       - name: Container logs on failure
         if: failure()
-        run: docker logs erp-test
+        run: docker logs erp-test || true
