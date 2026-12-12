@@ -8,9 +8,9 @@ Containerized PHP ERP deployment on AWS using Docker, Amazon EC2, Application Lo
 
 ## Architecture Overview
 
-<img width="937" alt="iCloudEMS ERP live application through the Application Load Balancer" src="screenshots/01-live-application-alb.jpg" />
+<img width="937" alt="iCloudEMS ERP AWS architecture diagram" src="screenshots/00-architecture-diagram.png" />
 
-The live application confirms the production container is running, MySQL is connected, and the seeded `students` table returns `5` students.
+*Architecture design: Route 53 → ALB (HTTPS 443) → EC2 Docker containers in public subnets across two Availability Zones → private RDS MySQL, with GitHub Actions OIDC CI/CD pushing to ECR and S3 cross-region replication from Mumbai to Hyderabad. The diagram shows the ASG design capacity (min 1, desired 2, max 4); the verification screenshot in the evidence section shows the current desired capacity of 1.*
 
 Traffic flow:
 
@@ -207,7 +207,9 @@ AWS deployment authentication is handled through OIDC temporary credentials, so 
 
 ### 1. Live Application Through the Load Balancer
 
-Shown at the top of this README: the production container is running behind the ALB, MySQL is connected, and the seeded `students` table returns `5` students.
+The production container is running behind the ALB, MySQL is connected, and the seeded `students` table returns `5` students.
+
+<img width="937" alt="iCloudEMS ERP live application through the Application Load Balancer" src="screenshots/01-live-application-alb.jpg" />
 
 ### 2. Application Container Verification
 
